@@ -71,3 +71,9 @@ ufo/config/config_llm.yaml
 !config/*/device.yaml
 !config/*/network.yaml
 node_modules
+
+# Custom scripts
+run_ufo.py
+run_ufo.bat
+create_shortcut.*
+*.lnk

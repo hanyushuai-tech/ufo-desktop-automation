@@ -499,34 +499,43 @@ class AppAgent(BasicAgent):
         """
 
         self.logger.info("Loading MCP tool information...")
-        result = await context.command_dispatcher.execute_commands(
-            [
-                Command(
-                    tool_name="list_tools",
-                    parameters={
-                        "tool_type": "action",
-                    },
-                    tool_type="action",
+        try:
+            result = await context.command_dispatcher.execute_commands(
+                [
+                    Command(
+                        tool_name="list_tools",
+                        parameters={
+                            "tool_type": "action",
+                        },
+                        tool_type="action",
+                    )
+                ]
+            )
+
+            tool_list = result[0].result if result else None
+
+            # Handle case where tool_list items are strings instead of dicts
+            if tool_list and isinstance(tool_list[0], str):
+                tool_name_list = tool_list
+                tools_info = []
+            else:
+                tool_name_list = (
+                    [tool.get("tool_name") for tool in tool_list] if tool_list else []
                 )
-            ]
-        )
+                tools_info = [MCPToolInfo(**tool) for tool in tool_list] if tool_list else []
 
-        tool_list = result[0].result if result else None
+            self.logger.info(
+                f"Loaded tool list: {tool_name_list} for the application {self._process_name}."
+            )
 
-        tool_name_list = (
-            [tool.get("tool_name") for tool in tool_list] if tool_list else []
-        )
+            # Update the tool information in the context for future use
+            context.update_dict(ContextNames.TOOL_INFO, {self._name: tools_info})
 
-        self.logger.info(
-            f"Loaded tool list: {tool_name_list} for the application {self._process_name}."
-        )
-
-        tools_info = [MCPToolInfo(**tool) for tool in tool_list]
-
-        # Update the tool information in the context for future use
-        context.update_dict(ContextNames.TOOL_INFO, {self._name: tools_info})
-
-        self.prompter.create_api_prompt_template(tools=tools_info)
+            self.prompter.create_api_prompt_template(tools=tools_info)
+        except Exception as e:
+            self.logger.warning(f"Failed to load MCP context: {e}. Continuing without MCP tools.")
+            context.update_dict(ContextNames.TOOL_INFO, {self._name: []})
+            self.prompter.create_api_prompt_template(tools=[])
 
     @property
     def default_state(self) -> ContinueAppAgentState:
